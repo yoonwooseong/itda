@@ -18,17 +18,13 @@
     <h1>잇다</h1>
     <p class="sub">같은 색 점을 잇고, 모든 칸을 채우세요</p>
   </header>
-  <label class="name-row">
-    <span>이름</span>
-    <input id="nameInput" maxlength="16" placeholder="기록에 남길 이름" autocomplete="off">
-  </label>
   <div class="stat-row">
     <span id="clearStat">클리어 0/100</span>
-    <button id="recordsBtn" class="link">기록 보기 →</button>
+    <button id="recordsBtn" class="link">기록 · 동기화 →</button>
   </div>
   <nav id="sizeTabs" class="tabs"></nav>
   <div id="levelGrid" class="level-grid"></div>
-  <p id="pendingNote" class="note hidden"></p>
+  <p id="syncNote" class="note"></p>
 </section>
 
 <section id="game" class="screen">
@@ -60,12 +56,8 @@
       <div><b id="winStrokes">0</b><span>획</span></div>
       <div><b id="winBest">-</b><span>내 최고</span></div>
     </div>
-    <div id="nameAsk" class="name-ask hidden">
-      <input id="winName" maxlength="16" placeholder="이름을 입력하면 서버에 저장돼요">
-      <button id="saveBtn" class="primary">기록 저장</button>
-    </div>
     <p id="saveStatus" class="muted center"></p>
-    <h3>이 레벨 순위</h3>
+    <h3>이 레벨 내 기록</h3>
     <ol id="winBoard" class="board-list"></ol>
     <div class="sheet-actions">
       <button id="winListBtn">목록</button>
@@ -81,8 +73,8 @@
       <button id="recordsClose" class="icon" aria-label="닫기">×</button>
     </div>
     <nav class="tabs small" id="recTabs">
-      <button data-tab="rank" class="on">랭킹</button>
-      <button data-tab="git">Git 저장 내역</button>
+      <button data-tab="mine" class="on">내 기록</button>
+      <button data-tab="sync">GitHub 동기화</button>
     </nav>
     <div id="recBody" class="rec-body"></div>
   </div>

@@ -99,5 +99,11 @@ def check_solution(level, paths):
 
 
 if __name__ == "__main__":
-    lv, _ = generate()
-    print(json.dumps({"levels": lv}, ensure_ascii=False)[:300], "...", len(lv), "levels")
+    # docs/levels.json 생성 (GitHub Pages에서 그대로 제공)
+    from pathlib import Path
+    lv, sol = generate()
+    for x in lv:
+        assert check_solution(x, sol[x["id"]])
+    out = Path(__file__).resolve().parent / "docs" / "levels.json"
+    out.write_text(json.dumps({"levels": lv}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print(f"{out} 에 {len(lv)}개 레벨 저장")
