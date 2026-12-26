@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: itda
+    runtime: python
+    plan: free
+    buildCommand: python3 --version
+    startCommand: python3 server.py
+    envVars:
+      - key: RECORDS_REPO
+        sync: false
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: PYTHONUNBUFFERED
+        value: "1"

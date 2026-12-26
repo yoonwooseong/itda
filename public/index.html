@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="잇다">
+<meta name="theme-color" content="#f4eee3">
+<title>잇다 — 선 잇기 퍼즐</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<section id="home" class="screen active">
+  <header class="home-head">
+    <h1>잇다</h1>
+    <p class="sub">같은 색 점을 잇고, 모든 칸을 채우세요</p>
+  </header>
+  <label class="name-row">
+    <span>이름</span>
+    <input id="nameInput" maxlength="16" placeholder="기록에 남길 이름" autocomplete="off">
+  </label>
+  <div class="stat-row">
+    <span id="clearStat">클리어 0/100</span>
+    <button id="recordsBtn" class="link">기록 보기 →</button>
+  </div>
+  <nav id="sizeTabs" class="tabs"></nav>
+  <div id="levelGrid" class="level-grid"></div>
+  <p id="pendingNote" class="note hidden"></p>
+</section>
+
+<section id="game" class="screen">
+  <div class="topbar">
+    <button id="backBtn" class="icon" aria-label="목록">‹</button>
+    <div class="title-block">
+      <div id="levelTitle">5×5 · 1</div>
+      <div id="levelSub" class="muted">연결 0/5 · 채움 0%</div>
+    </div>
+    <div class="clock">
+      <div id="timer">0.0</div>
+      <div id="strokes" class="muted">0획</div>
+    </div>
+  </div>
+  <div class="board-wrap"><canvas id="board"></canvas></div>
+  <p id="hint" class="hint"></p>
+  <div class="controls">
+    <button id="prevBtn">이전</button>
+    <button id="resetBtn">다시</button>
+    <button id="nextBtn">다음</button>
+  </div>
+</section>
+
+<div id="winModal" class="modal hidden">
+  <div class="sheet">
+    <h2>완성!</h2>
+    <div class="win-stats">
+      <div><b id="winTime">0.0초</b><span>시간</span></div>
+      <div><b id="winStrokes">0</b><span>획</span></div>
+      <div><b id="winBest">-</b><span>내 최고</span></div>
+    </div>
+    <div id="nameAsk" class="name-ask hidden">
+      <input id="winName" maxlength="16" placeholder="이름을 입력하면 서버에 저장돼요">
+      <button id="saveBtn" class="primary">기록 저장</button>
+    </div>
+    <p id="saveStatus" class="muted center"></p>
+    <h3>이 레벨 순위</h3>
+    <ol id="winBoard" class="board-list"></ol>
+    <div class="sheet-actions">
+      <button id="winListBtn">목록</button>
+      <button id="winNextBtn" class="primary">다음 레벨</button>
+    </div>
+  </div>
+</div>
+
+<div id="recordsModal" class="modal hidden">
+  <div class="sheet tall">
+    <div class="sheet-head">
+      <h2>기록</h2>
+      <button id="recordsClose" class="icon" aria-label="닫기">×</button>
+    </div>
+    <nav class="tabs small" id="recTabs">
+      <button data-tab="rank" class="on">랭킹</button>
+      <button data-tab="git">Git 저장 내역</button>
+    </nav>
+    <div id="recBody" class="rec-body"></div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
