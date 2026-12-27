@@ -10,12 +10,23 @@
 <meta name="theme-color" content="#f4eee3">
 <meta http-equiv="Cache-Control" content="no-cache">
 <title>잇다 — 선 잇기 퍼즐</title>
-<link rel="stylesheet" href="style.css?v=202612271342">
+<link rel="stylesheet" href="style.css?v=202612271830">
 </head>
 <body>
 
+<div id="lockScreen" class="lock hidden">
+  <div class="lock-box">
+    <h1>잇다</h1>
+    <p class="muted">비밀번호를 입력하세요</p>
+    <input id="pinInput" type="password" inputmode="numeric" autocomplete="off" maxlength="32">
+    <button id="pinBtn" class="primary">들어가기</button>
+    <p id="pinMsg" class="muted"></p>
+  </div>
+</div>
+
 <section id="home" class="screen active">
   <header class="home-head">
+    <button class="icon bgm-btn hidden" aria-label="음악">♪</button>
     <h1>잇다</h1>
     <p class="sub">같은 색 점을 잇고, 모든 칸을 채우세요</p>
   </header>
@@ -31,6 +42,7 @@
 <section id="game" class="screen">
   <div class="topbar">
     <button id="backBtn" class="icon" aria-label="목록">‹</button>
+    <button class="icon bgm-btn hidden" aria-label="음악">♪</button>
     <div class="title-block">
       <div id="levelTitle">5×5 · 1</div>
       <div id="levelSub" class="muted">연결 0/5 · 채움 0%</div>
@@ -83,6 +95,6 @@
   </div>
 </div>
 
-<script src="app.js?v=202612271342"></script>
+<script src="app.js?v=202612271830"></script>
 </body>
 </html>

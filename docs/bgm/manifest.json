@@ -1,0 +1,15 @@
+{
+ "v": 1,
+ "kdf": "PBKDF2-SHA256",
+ "iter": 1000000,
+ "salt": "e236dc7737a07d6a120d14300e58c9f2",
+ "check": "3cdf262d74ec3985f7f03a24558012ab36618b3634d1157ac3364e60263c9a1653d519",
+ "lobby": "1.bin",
+ "result": "2.bin",
+ "play": [
+  "3.bin",
+  "4.bin",
+  "5.bin",
+  "6.bin"
+ ]
+}

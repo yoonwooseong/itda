@@ -32,9 +32,168 @@ let currentSize = store.get('size', 5);
 if (typeof history.length !== 'number') history = [];
 if (!navigator.storage || !navigator.storage.persist) { /* 미지원 */ } else { navigator.storage.persist().catch(() => {}); }
 
+/* ---------- 개인용 배경음악 (비밀번호로 잠근 음원, 기기 안에서만 해제) ---------- */
+// docs/bgm/*.bin = [IV 12바이트][AES-256-GCM], 키 = PBKDF2-SHA256(비밀번호). tools/encrypt_bgm.py 참고.
+const hexToBytes = (h) => new Uint8Array(h.match(/../g).map((x) => parseInt(x, 16)));
+const BGM = {
+  man: null, key: null, ctx: null, master: null, bufs: {}, pending: {},
+  cur: null, curGain: null, curFile: null, mode: null, playIdx: 0, playStarted: false,
+  userOn: store.get('bgmOn', true) !== false, hidden: false,
+  async loadManifest() {
+    try { this.man = await (await fetch('bgm/manifest.json?t=' + Date.now(), { cache: 'no-store' })).json(); } catch { this.man = null; }
+    return this.man;
+  },
+  async deriveKey(pin) {
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: hexToBytes(this.man.salt), iterations: this.man.iter },
+      base, { name: 'AES-GCM', length: 256 }, true, ['decrypt']);
+  },
+  async open(data, key = this.key) {
+    const b = data instanceof Uint8Array ? data : new Uint8Array(data);
+    return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, key, b.slice(12));
+  },
+  async tryPin(pin) {
+    const key = await this.deriveKey(pin);
+    try { await this.open(hexToBytes(this.man.check), key); } catch { return false; }
+    this.key = key;
+    const raw = new Uint8Array(await crypto.subtle.exportKey('raw', key));
+    store.set('bgmKey', { salt: this.man.salt, k: [...raw].map((x) => x.toString(16).padStart(2, '0')).join('') });
+    return true;
+  },
+  async restoreKey() {
+    const saved = store.get('bgmKey', null);
+    if (!saved || saved.salt !== this.man.salt) return false;
+    try {
+      this.key = await crypto.subtle.importKey('raw', hexToBytes(saved.k), 'AES-GCM', false, ['decrypt']);
+      await this.open(hexToBytes(this.man.check));
+      return true;
+    } catch { this.key = null; store.del('bgmKey'); return false; }
+  },
+  unlockAudio() {
+    if (!this.key || !this.userOn) return;
+    this.ensureCtx();
+    if (this.ctx && !this.cur) this.play();
+  },
+  ensureCtx() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = 0.6;
+      this.master.connect(this.ctx.destination);
+    }
+    if (this.ctx.state !== 'running' && !this.hidden) this.ctx.resume().catch(() => {});
+  },
+  buffer(file) {
+    if (this.bufs[file]) return Promise.resolve(this.bufs[file]);
+    if (!this.pending[file]) {
+      this.pending[file] = fetch('bgm/' + file + '?s=' + this.man.salt.slice(0, 8))
+        .then((r) => r.arrayBuffer()).then((ab) => this.open(ab))
+        .then((plain) => new Promise((ok, no) => this.ctx.decodeAudioData(plain, ok, no)))
+        .then((buf) => { this.bufs[file] = buf; return buf; })
+        .finally(() => { delete this.pending[file]; });
+    }
+    return this.pending[file];
+  },
+  setMode(mode) {
+    if (mode === this.mode) return;
+    if (this.mode === 'play' && this.playStarted) { this.playIdx++; this.playStarted = false; }
+    this.mode = mode;
+    this.play();
+  },
+  async play() {
+    if (!this.ctx || !this.key || !this.mode || !this.userOn) return;
+    const mode = this.mode;
+    const list = this.man.play;
+    const file = mode === 'lobby' ? this.man.lobby : mode === 'result' ? this.man.result : list[this.playIdx % list.length];
+    if (this.cur && this.curFile === file) return;
+    let buf;
+    try { buf = await this.buffer(file); } catch { return; }
+    if (this.mode !== mode || !this.userOn || (this.cur && this.curFile === file)) return;
+    this.fadeOut();
+    const g = this.ctx.createGain();
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = mode !== 'play';
+    src.connect(g); g.connect(this.master);
+    const t = this.ctx.currentTime;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(1, t + 1.5);
+    src.start();
+    this.cur = src; this.curGain = g; this.curFile = file;
+    if (mode === 'play') {
+      this.playStarted = true;
+      src.onended = () => {
+        if (this.cur !== src) return;
+        this.cur = null; this.curFile = null;
+        this.playIdx++; this.playStarted = false;
+        this.play();
+      };
+      this.buffer(list[(this.playIdx + 1) % list.length]).catch(() => {});
+    }
+  },
+  fadeOut() {
+    if (!this.cur) return;
+    const src = this.cur, g = this.curGain, t = this.ctx.currentTime;
+    this.cur = null; this.curGain = null; this.curFile = null;
+    g.gain.cancelScheduledValues(t);
+    g.gain.setValueAtTime(g.gain.value, t);
+    g.gain.linearRampToValueAtTime(0, t + 0.8);
+    try { src.stop(t + 0.85); } catch { /* */ }
+  },
+  toggle() {
+    this.userOn = !this.userOn;
+    store.set('bgmOn', this.userOn);
+    this.paintBtns();
+    if (this.userOn) this.unlockAudio(); else this.fadeOut();
+  },
+  paintBtns() {
+    document.querySelectorAll('.bgm-btn').forEach((b) => {
+      b.classList.toggle('hidden', !this.key);
+      b.classList.toggle('off', !this.userOn);
+    });
+  },
+};
+document.addEventListener('pointerdown', () => BGM.unlockAudio(), true);
+document.addEventListener('visibilitychange', () => {
+  BGM.hidden = document.hidden;
+  if (!BGM.ctx) return;
+  if (document.hidden) BGM.ctx.suspend().catch(() => {}); else if (BGM.userOn) BGM.ctx.resume().catch(() => {});
+});
+document.querySelectorAll('.bgm-btn').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); BGM.toggle(); }; });
+
+// 처음 한 번 비밀번호를 넣어야 들어올 수 있다. 맞으면 키를 이 기기에 기억한다.
+async function lockGate() {
+  if (!(await BGM.loadManifest()) || !window.crypto || !crypto.subtle) return; // 음원 없음 → 잠금 없이
+  if (await BGM.restoreKey()) { BGM.paintBtns(); return; }
+  const gate = $('#lockScreen'), input = $('#pinInput'), msg = $('#pinMsg'), btn = $('#pinBtn');
+  gate.classList.remove('hidden');
+  input.focus();
+  await new Promise((resolve) => {
+    const submit = async () => {
+      const pin = input.value.trim();
+      if (!pin) return;
+      BGM.ensureCtx(); // 사용자 동작 안에서 오디오 허용 받기
+      btn.disabled = true; msg.textContent = '확인 중…';
+      const ok = await BGM.tryPin(pin).catch(() => false);
+      btn.disabled = false;
+      if (!ok) { msg.textContent = '비밀번호가 맞지 않아요.'; input.value = ''; input.focus(); return; }
+      gate.classList.add('hidden');
+      input.blur();
+      BGM.paintBtns();
+      BGM.unlockAudio();
+      resolve();
+    };
+    btn.onclick = submit;
+    input.onkeydown = (e) => { if (e.key === 'Enter') submit(); };
+  });
+}
+
 /* ---------- 화면 전환 ---------- */
 function show(id) {
   document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === id));
+  BGM.setMode(id === 'home' ? 'lobby' : 'play');
 }
 
 /* ---------- 홈 ---------- */
@@ -345,6 +504,7 @@ function openWin(rec) {
   renderLevelHistory(rec.level, rec.id);
   const status = $('#saveStatus');
   $('#winModal').classList.remove('hidden');
+  BGM.setMode('result');
   const hintNote = rec.hints ? `힌트 ${rec.hints}개 사용 · ` : '';
   if (!store.get('token', '')) { status.textContent = hintNote + '이 기기에 저장됨'; return; }
   status.textContent = hintNote + '이 기기에 저장됨 · GitHub 동기화 중…';
@@ -607,6 +767,8 @@ function renderRecTab() {
 
 /* ---------- 시작 ---------- */
 (async function boot() {
+  await lockGate();
+  BGM.setMode('lobby');
   try {
     const data = await (await fetch('levels.json?t=' + Date.now(), { cache: 'no-store' })).json();
     LEVELS = data.levels;
