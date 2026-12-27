@@ -75,6 +75,8 @@ const BGM = {
     if (this.ctx && !this.cur) this.play();
   },
   ensureCtx() {
+    // iOS: 무음 스위치가 켜져 있어도 음악 앱처럼 재생 (Safari 16.4+)
+    try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch { /* */ }
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
@@ -83,7 +85,15 @@ const BGM = {
       this.master.gain.value = 0.6;
       this.master.connect(this.ctx.destination);
     }
-    if (this.ctx.state !== 'running' && !this.hidden) this.ctx.resume().catch(() => {});
+    if (this.hidden) return;
+    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
+    // iOS: 사용자 동작 안에서 무음 한 조각을 재생해야 오디오가 확실히 열린다
+    if (this.ctx.state !== 'running') {
+      try {
+        const b = this.ctx.createBuffer(1, 1, 22050), s = this.ctx.createBufferSource();
+        s.buffer = b; s.connect(this.ctx.destination); s.start(0);
+      } catch { /* */ }
+    }
   },
   buffer(file) {
     if (this.bufs[file]) return Promise.resolve(this.bufs[file]);
@@ -109,7 +119,7 @@ const BGM = {
     const file = mode === 'lobby' ? this.man.lobby : mode === 'result' ? this.man.result : list[this.playIdx % list.length];
     if (this.cur && this.curFile === file) return;
     let buf;
-    try { buf = await this.buffer(file); } catch { return; }
+    try { buf = await this.buffer(file); } catch (e) { this.fail('음악을 불러오지 못했어요: ' + (e && e.message || e)); return; }
     if (this.mode !== mode || !this.userOn || (this.cur && this.curFile === file)) return;
     this.fadeOut();
     const g = this.ctx.createGain();
@@ -142,6 +152,7 @@ const BGM = {
     g.gain.linearRampToValueAtTime(0, t + 0.8);
     try { src.stop(t + 0.85); } catch { /* */ }
   },
+  fail(msg) { const n = $('#syncNote'); if (n) n.textContent = msg; },
   toggle() {
     this.userOn = !this.userOn;
     store.set('bgmOn', this.userOn);
@@ -155,7 +166,9 @@ const BGM = {
     });
   },
 };
-document.addEventListener('pointerdown', () => BGM.unlockAudio(), true);
+// iOS Safari는 손을 뗄 때(touchend/click)만 오디오를 허용한다
+['pointerdown', 'touchend', 'pointerup', 'click', 'keydown'].forEach((ev) =>
+  document.addEventListener(ev, () => BGM.unlockAudio(), { capture: true, passive: true }));
 document.addEventListener('visibilitychange', () => {
   BGM.hidden = document.hidden;
   if (!BGM.ctx) return;
