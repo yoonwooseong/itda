@@ -86,7 +86,6 @@ function startLevel(level) {
     strokes: 0, startAt: 0, elapsed: 0, done: false, hints: 0, revealed: false, answerArmed: false,
   };
   $('#answerBtn').textContent = '정답';
-  $('#hintBtn').disabled = $('#answerBtn').disabled = !level.s;
   $('#levelTitle').textContent = `${n}×${n} · ${level.id.split('-')[1]}  ${stars(level.d)}`;
   $('#prevBtn').disabled = level.index === 0;
   $('#nextBtn').disabled = level.index === LEVELS.length - 1;
@@ -466,7 +465,7 @@ $('#backBtn').onclick = goHome;
 $('#resetBtn').onclick = () => startLevel(G.level);
 $('#hintBtn').onclick = revealHint;
 $('#answerBtn').onclick = () => {
-  if (!G || !G.level.s || G.revealed) return;
+  if (needUpdate() || !G || G.revealed) return;
   // 실수로 누르는 것 방지: 한 번 더 눌러야 공개
   if (!G.answerArmed) {
     G.answerArmed = true;
@@ -488,8 +487,14 @@ function sameAsAnswer(c) {
   if (p.length !== q.length) return false;
   return p.every((v, i) => v === q[i]) || p.every((v, i) => v === q[q.length - 1 - i]);
 }
+function needUpdate() {
+  if (G && G.level.s) return false;
+  $('#hint').textContent = '정답 데이터가 없어요. 앱을 완전히 닫았다 다시 열어 주세요';
+  return true;
+}
 function revealHint() {
-  if (!G || G.done || !G.level.s) return;
+  if (needUpdate()) return;
+  if (!G || G.done) { $('#hint').textContent = G && G.revealed ? '이미 정답을 보고 있어요' : ''; return; }
   const todo = [...Array(G.k).keys()].filter((c) => !sameAsAnswer(c));
   if (!todo.length) return;
   const c = todo[Math.floor(Math.random() * todo.length)];
@@ -603,7 +608,7 @@ function renderRecTab() {
 /* ---------- 시작 ---------- */
 (async function boot() {
   try {
-    const data = await (await fetch('levels.json')).json();
+    const data = await (await fetch('levels.json?t=' + Date.now(), { cache: 'no-store' })).json();
     LEVELS = data.levels;
     LEVEL_VERSION = data.version || 1;
     LEVELS.forEach((l, i) => { l.index = i; });
