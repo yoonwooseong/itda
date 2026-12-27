@@ -48,7 +48,7 @@ button.icon { border: none; background: none; font-size: 30px; line-height: 1; p
 }
 .stat-row { display: flex; justify-content: space-between; align-items: center; margin: 12px 2px; font-size: 14px; color: var(--muted); }
 .tabs { display: flex; gap: 6px; background: #ebe3d4; padding: 4px; border-radius: 14px; }
-.tabs button { flex: 1; border: none; background: transparent; padding: 9px 0; font-weight: 600; color: var(--muted); }
+.tabs button { flex: 1; border: none; background: transparent; padding: 9px 0; font-weight: 600; color: var(--muted); font-size: 13px; white-space: nowrap; }
 .tabs button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
 .tabs.small button { padding: 7px 0; font-size: 14px; }
 .level-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: 14px; }
@@ -116,6 +116,6 @@ button.icon { border: none; background: none; font-size: 30px; line-height: 1; p
 .sync-box .row { display: flex; gap: 8px; }
 .sync-box .row button { flex: 1; }
 .sync-state { background: var(--paper); border-radius: 12px; padding: 10px 12px; }
-.size-sum { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 12px; }
+.size-sum { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
 .size-sum div { background: var(--paper); border-radius: 12px; padding: 8px 0; text-align: center; font-size: 12px; color: var(--muted); }
 .size-sum b { display: block; font-size: 16px; color: var(--ink); }

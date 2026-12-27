@@ -13,5 +13,6 @@
 
 ## 구성
 - `docs/` GitHub Pages로 배포되는 정적 사이트 (index.html, style.css, app.js, levels.json)
-- `levels.py` 시드 고정 퍼즐 생성기 (5×5~9×9, 각 20레벨). `python3 levels.py` → `docs/levels.json` 재생성
+- `levels.py` 퍼즐 생성기 v2: SAT 솔버(python-sat)로 정답이 하나뿐인 퍼즐만 만들고 난이도순 정렬
+  - `.venv/bin/python levels.py shard <크기> <번호> <개수>` 후보 생성(병렬 가능) → `.venv/bin/python levels.py` 로 docs/levels.json 조립
 - 로컬 실행: `python3 -m http.server -d docs 8080`

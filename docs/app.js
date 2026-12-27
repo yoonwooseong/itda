@@ -1,8 +1,9 @@
 'use strict';
 
 const PALETTE = ['#e4572e', '#2a9d8f', '#e9b44c', '#3d5a98', '#9c6ade', '#6a994e',
-  '#f28aa8', '#8c5a3c', '#48b5d9', '#c03a7a', '#3b3b3b', '#a3c14a'];
-const SIZES = [5, 6, 7, 8, 9];
+  '#f28aa8', '#8c5a3c', '#48b5d9', '#c03a7a', '#3b3b3b', '#a3c14a', '#ff9f1c', '#7d8597'];
+let SIZES = [];
+let LEVEL_VERSION = 1;
 const GH = { owner: 'yoonwooseong', repo: 'itda', branch: 'records', path: 'records.json' };
 
 const $ = (s) => document.querySelector(s);
@@ -18,6 +19,8 @@ function el(tag, cls, text) {
   return e;
 }
 const fmt = (ms) => (ms / 1000).toFixed(1);
+// levels.py 난이도 점수 → 별 1~5개
+const stars = (d) => { const s = d == null ? 1 : d <= 0 ? 1 : d < 8 ? 2 : d < 11 ? 3 : d < 20 ? 4 : 5; return '★'.repeat(s) + '☆'.repeat(5 - s); };
 const when = (iso) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
 let LEVELS = [];
@@ -82,7 +85,7 @@ function startLevel(level) {
     active: -1, base: null, pointer: null, lastColor: -1,
     strokes: 0, startAt: 0, elapsed: 0, done: false,
   };
-  $('#levelTitle').textContent = `${n}×${n} · ${level.id.split('-')[1]}`;
+  $('#levelTitle').textContent = `${n}×${n} · ${level.id.split('-')[1]}  ${stars(level.d)}`;
   $('#prevBtn').disabled = level.index === 0;
   $('#nextBtn').disabled = level.index === LEVELS.length - 1;
   $('#hint').textContent = progress[level.id] ? `내 최고 ${fmt(progress[level.id].timeMs)}초` : '';
@@ -396,13 +399,13 @@ function canonical(prog, hist) {
   Object.keys(prog).sort().forEach((k) => { const v = prog[k]; p[k] = { timeMs: v.timeMs, strokes: v.strokes, at: v.at }; });
   const h = [...hist].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.id < b.id ? -1 : 1))
     .map((r) => ({ id: r.id, level: r.level, timeMs: r.timeMs, strokes: r.strokes, at: r.at }));
-  return { version: 1, cleared: Object.keys(p).length, progress: p, history: h };
+  return { version: 1, levelVersion: LEVEL_VERSION, cleared: Object.keys(p).length, progress: p, history: h };
 }
 function merge(remote) {
   const prog = { ...progress };
   const ids = new Set(history.map((r) => r.id));
   const hist = [...history];
-  if (remote) {
+  if (remote && remote.levelVersion === LEVEL_VERSION) {
     Object.entries(remote.progress || {}).forEach(([k, v]) => { if (!prog[k] || better(v, prog[k])) prog[k] = v; });
     (remote.history || []).forEach((r) => { if (r && r.id && !ids.has(r.id)) { ids.add(r.id); hist.push(r); } });
   }
@@ -421,15 +424,18 @@ async function doSync() {
     const { data, sha } = await readRemote();
     const merged = merge(data);
     progress = merged.progress; history = merged.history; saveLocal();
-    const remoteCanon = data ? JSON.stringify(canonical(data.progress || {}, data.history || [])) : '';
+    const sameVer = data && data.levelVersion === LEVEL_VERSION;
+    const remoteCanon = sameVer ? JSON.stringify(canonical(data.progress || {}, data.history || [])) : '';
     if (remoteCanon === JSON.stringify(merged)) {
       store.set('lastSync', new Date().toISOString());
       return 'GitHub와 같음';
     }
-    const added = merged.history.length - (data && data.history ? data.history.length : 0);
+    const added = merged.history.length - (sameVer && data.history ? data.history.length : 0);
     try {
       const res = await gh('PUT', `${repoPath}/contents/${GH.path}`, {
-        message: `기록 동기화: +${added}개 (클리어 ${merged.cleared}/${LEVELS.length || 100})`,
+        message: sameVer || !data
+          ? `기록 동기화: +${added}개 (클리어 ${merged.cleared}/${LEVELS.length})`
+          : `레벨 v${LEVEL_VERSION} 시작: 이전 기록 초기화`,
         content: b64encode(JSON.stringify(merged, null, 1) + '\n'),
         branch: GH.branch,
         ...(sha ? { sha } : {}),
@@ -546,7 +552,17 @@ function renderRecTab() {
   try {
     const data = await (await fetch('levels.json')).json();
     LEVELS = data.levels;
+    LEVEL_VERSION = data.version || 1;
     LEVELS.forEach((l, i) => { l.index = i; });
+    SIZES = [...new Set(LEVELS.map((l) => l.n))];
+    if (!SIZES.includes(currentSize)) currentSize = SIZES[0];
+    // 레벨 세트가 바뀌면 같은 번호라도 다른 퍼즐이므로 기록 초기화
+    if (store.get('levelVersion', 1) !== LEVEL_VERSION) {
+      progress = {}; history = [];
+      saveLocal();
+      store.del('lastSync');
+      store.set('levelVersion', LEVEL_VERSION);
+    }
     renderHome();
     if (store.get('token', '')) sync().then(renderHome).catch(() => {});
   } catch {
