@@ -110,7 +110,13 @@ const BGM = {
   unlockAudio() {
     if (!this.key || !this.userOn || this.hidden) return;
     this.prime();
-    if (this.unlocked && this.el.paused) this.play();
+    // 막혔거나 곡이 안 바뀌어 있으면 이번 터치로 바로잡는다
+    if (this.unlocked && (this.el.paused || this.curFile !== this.fileFor(this.mode))) this.play();
+  },
+  async preloadAll() { // 화면 전환 때 기다림 없이 바로 바꾸도록 전 곡을 미리 풀어 둔다
+    const m = this.man, order = [m.lobby, m.play[0], m.result, ...m.play.slice(1)];
+    for (const f of order) { try { await this.url(f); } catch { /* */ } }
+    this.note('all ready');
   },
   url(file) {
     if (!this.urls[file]) {
@@ -134,9 +140,12 @@ const BGM = {
     const file = this.fileFor(mode);
     if (!this.el || !this.unlocked) { this.url(file).catch(() => {}); return; } // 첫 터치 전엔 미리 받아만 둔다
     if (this.curFile === file && !this.el.paused) return;
-    let src;
-    try { src = await this.url(file); } catch (e) { this.fail('음악을 불러오지 못했어요: ' + (e && e.message || e)); return; }
-    if (this.mode !== mode || !this.userOn || this.hidden) return;
+    let src = this.ready[file]; // 준비돼 있으면 기다리지 않고 즉시 (터치 직후 허용 시간 안에)
+    if (!src) {
+      try { src = await this.url(file); } catch (e) { this.fail('음악을 불러오지 못했어요: ' + (e && e.message || e)); return; }
+      if (this.mode !== mode || !this.userOn || this.hidden) return;
+      if (this.curFile === file && !this.el.paused) return;
+    }
     if (this.curFile !== file) {
       this.el.src = src;
       this.el.loop = mode !== 'play';
@@ -178,6 +187,10 @@ document.querySelectorAll('.bgm-btn').forEach((b) => { b.onclick = (e) => { e.st
 
 // 처음 한 번 비밀번호를 넣어야 들어올 수 있다. 맞으면 키를 이 기기에 기억한다.
 async function lockGate() {
+  await lockGateInner();
+  if (BGM.key) BGM.preloadAll();
+}
+async function lockGateInner() {
   if (!(await BGM.loadManifest()) || !window.crypto || !crypto.subtle) return; // 음원 없음 → 잠금 없이
   if (await BGM.restoreKey()) {
     BGM.paintBtns();
