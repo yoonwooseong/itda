@@ -1,4 +1,4 @@
-"""개인용 배경음악 암호화: 음원을 AAC로 줄인 뒤 비밀번호로 잠가 docs/bgm/ 에 둔다.
+"""개인용 배경음악 암호화: 음원을 MP3(96k)로 줄인 뒤 비밀번호로 잠가 docs/bgm/ 에 둔다.
 원본은 저장소에 올리지 않는다. 브라우저(app.js)가 같은 비밀번호로 기기 안에서만 푼다.
 
 사용: ITDA_PIN=비밀번호 .venv/bin/python tools/encrypt_bgm.py 01.mp3 02.mp3 ... (순서 = 역할)
@@ -29,9 +29,9 @@ def main():
     tracks = []
     with tempfile.TemporaryDirectory() as tmp:
         for i, src in enumerate(srcs, 1):
-            m4a = Path(tmp) / f'{i}.m4a'
+            m4a = Path(tmp) / f'{i}.mp3'
             subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', src, '-vn', '-map_metadata', '-1',
-                            '-c:a', 'aac_at', '-b:a', '96k', str(m4a)], check=True)
+                            '-c:a', 'libmp3lame', '-b:a', '96k', str(m4a)], check=True)
             (OUT / f'{i}.bin').write_bytes(seal(m4a.read_bytes()))
             tracks.append(f'{i}.bin')
             print(f'{src} -> {i}.bin ({(OUT / f"{i}.bin").stat().st_size // 1024} KB)')

@@ -35,7 +35,7 @@ if (!navigator.storage || !navigator.storage.persist) { /* 미지원 */ } else {
 /* ---------- 개인용 배경음악 (비밀번호로 잠근 음원, 기기 안에서만 해제) ---------- */
 // docs/bgm/*.bin = [IV 12바이트][AES-256-GCM], 키 = PBKDF2-SHA256(비밀번호). tools/encrypt_bgm.py 참고.
 const BGM_DEBUG = /debug/.test(location.search);
-const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEAESsAABErAAABAAgAZGF0YQQAAACAgICA';
+const SILENT_MP3 = 'data:audio/mpeg;base64,SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYxLjcuMTAwAAAAAAAAAAAAAAD/+0DAAAAAAAAAAAAAAAAAAAAAAABJbmZvAAAADwAAAA0AAAYEAC8vLy8vLy9AQEBAQEBAQFJSUlJSUlJSY2NjY2NjY3V1dXV1dXV1hoaGhoaGhoaXl5eXl5eXqampqampqam6urq6urq6usvLy8vLy8vd3d3d3d3d3e7u7u7u7u7u/////////wAAAABMYXZjNjEuMTkAAAAAAAAAAAAAAAAkBJIAAAAAAAAGBFjYbLcAAAAAAP/7EMQAA8AAAaQAAAAgAAA0gAAABExBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FMy4xMDBV//sSxCmDwAABpAAAACAAADSAAAAEVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FMy4xMDBV//sQxFODwAABpAAAACAAADSAAAAEVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUUzLjEwMFX/+xLEfQPAAAGkAAAAIAAANIAAAARVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUUzLjEwMFX/+xDEpwPAAAGkAAAAIAAANIAAAARVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVf/7EsTQg8AAAaQAAAAgAAA0gAAABFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVf/7EMTWA8AAAaQAAAAgAAA0gAAABFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FMy4xMDBV//sSxNWDwAABpAAAACAAADSAAAAEVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//sQxNYDwAABpAAAACAAADSAAAAEVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/+xLE1YPAAAGkAAAAIAAANIAAAARVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/+xDE1gPAAAGkAAAAIAAANIAAAARVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/7EsTVg8AAAaQAAAAgAAA0gAAABFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/7EMTWA8AAAaQAAAAgAAA0gAAABFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV';
 const hexToBytes = (h) => new Uint8Array(h.match(/../g).map((x) => parseInt(x, 16)));
 const BGM = {
   man: null, key: null, curFile: null, mode: null, playIdx: 0, playStarted: false,
@@ -71,29 +71,40 @@ const BGM = {
     } catch { this.key = null; store.del('bgmKey'); return false; }
   },
   // 재생은 <audio> 요소로 한다: iOS에서 가장 안정적이고 무음 스위치와 무관하다.
-  el: null, urls: {}, unlocked: false, log: [],
+  el: null, urls: {}, ready: {}, unlocked: false, log: [],
   note(t) {
     this.log.push(t); if (this.log.length > 5) this.log.shift();
     if (BGM_DEBUG) $('#syncNote').textContent = 'BGM: ' + this.log.join(' · ');
   },
-  prime() { // 사용자 동작 안에서 동기적으로 호출해야 한다
+  fileFor(mode) {
+    if (!this.man || !mode) return null;
+    const list = this.man.play;
+    return mode === 'lobby' ? this.man.lobby : mode === 'result' ? this.man.result : list[this.playIdx % list.length];
+  },
+  prime() { // 사용자 동작 안에서 동기적으로 호출해야 한다 (iOS)
     if (!this.el) {
       const a = new Audio();
       a.preload = 'auto';
       a.setAttribute('playsinline', '');
       a.onended = () => this.onEnded();
-      a.onerror = () => this.note('err ' + (a.error && a.error.code));
+      a.onerror = () => this.note('err ' + (a.error && a.error.code) + ' ' + (this.curFile || 'silent'));
       this.el = a;
     }
     if (this.unlocked) return;
-    if (!this.el.src) this.el.src = SILENT_WAV;
+    // 곡이 이미 준비돼 있으면 그 곡을 바로 재생, 아니면 무음으로 소리 허용만 받는다
+    const f = this.fileFor(this.mode), ready = f && this.ready[f];
+    if (ready && this.key && this.userOn) {
+      if (this.curFile !== f) {
+        this.el.src = ready; this.el.loop = this.mode !== 'play'; this.curFile = f;
+        if (this.mode === 'play') this.playStarted = true;
+      }
+    } else if (!this.curFile) this.el.src = SILENT_MP3;
     const p = this.el.play();
     if (p) p.then(() => {
       if (this.unlocked) return;
       this.unlocked = true;
-      this.note('unlocked');
-      if (this.el.src.startsWith('data:')) this.el.pause();
-      this.play();
+      this.note('unlocked ' + (this.curFile || 'silent'));
+      if (!this.curFile) { this.el.pause(); this.play(); }
     }).catch((e) => this.note('blocked ' + e.name));
   },
   unlockAudio() {
@@ -106,7 +117,7 @@ const BGM = {
       this.urls[file] = fetch('bgm/' + file + '?s=' + this.man.salt.slice(0, 8))
         .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
         .then((ab) => this.open(ab))
-        .then((plain) => URL.createObjectURL(new Blob([plain], { type: 'audio/mp4' })))
+        .then((plain) => { const u = URL.createObjectURL(new Blob([plain], { type: 'audio/mpeg' })); this.ready[file] = u; return u; })
         .catch((e) => { delete this.urls[file]; throw e; });
     }
     return this.urls[file];
@@ -118,9 +129,10 @@ const BGM = {
     this.play();
   },
   async play() {
-    if (!this.key || !this.mode || !this.userOn || !this.el || this.hidden) return;
+    if (!this.key || !this.mode || !this.userOn || this.hidden) return;
     const mode = this.mode, list = this.man.play;
-    const file = mode === 'lobby' ? this.man.lobby : mode === 'result' ? this.man.result : list[this.playIdx % list.length];
+    const file = this.fileFor(mode);
+    if (!this.el || !this.unlocked) { this.url(file).catch(() => {}); return; } // 첫 터치 전엔 미리 받아만 둔다
     if (this.curFile === file && !this.el.paused) return;
     let src;
     try { src = await this.url(file); } catch (e) { this.fail('음악을 불러오지 못했어요: ' + (e && e.message || e)); return; }
