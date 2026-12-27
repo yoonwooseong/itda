@@ -114,7 +114,7 @@ const BGM = {
   },
   url(file) {
     if (!this.urls[file]) {
-      this.urls[file] = fetch('bgm/' + file + '?s=' + this.man.salt.slice(0, 8))
+      this.urls[file] = fetch('bgm/' + file + '?r=' + (this.man.rev || this.man.salt.slice(0, 8)))
         .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
         .then((ab) => this.open(ab))
         .then((plain) => { const u = URL.createObjectURL(new Blob([plain], { type: 'audio/mpeg' })); this.ready[file] = u; return u; })
