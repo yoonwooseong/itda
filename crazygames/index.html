@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Itda — Link Puzzle</title>
+<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="loading" class="loading">Itda</div>
+
+<main id="game" class="game hidden">
+  <section class="board-area"><canvas id="board"></canvas></section>
+  <aside class="panel">
+    <div class="brand">Itda</div>
+    <div class="level-line">
+      <span id="levelTitle">5×5 · 1</span>
+      <span id="levelStars" class="stars"></span>
+    </div>
+    <div class="stats">
+      <div><b id="timer">0.0</b><span data-t="time">Time</span></div>
+      <div><b id="strokes">0</b><span data-t="moves">Moves</span></div>
+      <div><b id="filled">0%</b><span data-t="filled">Filled</span></div>
+    </div>
+    <p id="hint" class="hint"></p>
+    <div class="buttons">
+      <button id="hintBtn" class="accent"><span data-t="hint">Hint</span> <small class="ad-tag">AD</small></button>
+      <button id="answerBtn" class="accent" data-t="solution">Solution</button>
+      <button id="resetBtn" data-t="restart">Restart</button>
+      <button id="levelsBtn" data-t="levels">Levels</button>
+      <button id="prevBtn" data-t="prev">◀ Prev</button>
+      <button id="nextBtn" data-t="next">Next ▶</button>
+    </div>
+  </aside>
+</main>
+
+<div id="levelsModal" class="modal hidden">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 data-t="chooseLevel">Choose a level</h2>
+      <button id="levelsClose" class="icon" aria-label="close">×</button>
+    </div>
+    <p id="clearStat" class="muted"></p>
+    <nav id="sizeTabs" class="tabs"></nav>
+    <div id="levelGrid" class="level-grid"></div>
+  </div>
+</div>
+
+<div id="winModal" class="modal hidden">
+  <div class="sheet small">
+    <h2 data-t="solved">Solved!</h2>
+    <div class="win-stats">
+      <div><b id="winTime">0.0</b><span data-t="time">Time</span></div>
+      <div><b id="winStrokes">0</b><span data-t="moves">Moves</span></div>
+      <div><b id="winBest">-</b><span data-t="best">Best</span></div>
+    </div>
+    <p id="winNote" class="muted center"></p>
+    <div class="sheet-actions">
+      <button id="winLevelsBtn" data-t="levels">Levels</button>
+      <button id="winNextBtn" class="primary" data-t="nextLevel">Next level</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
