@@ -34,10 +34,11 @@ if (!navigator.storage || !navigator.storage.persist) { /* 미지원 */ } else {
 
 /* ---------- 개인용 배경음악 (비밀번호로 잠근 음원, 기기 안에서만 해제) ---------- */
 // docs/bgm/*.bin = [IV 12바이트][AES-256-GCM], 키 = PBKDF2-SHA256(비밀번호). tools/encrypt_bgm.py 참고.
+const BGM_DEBUG = /debug/.test(location.search);
+const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEAESsAABErAAABAAgAZGF0YQQAAACAgICA';
 const hexToBytes = (h) => new Uint8Array(h.match(/../g).map((x) => parseInt(x, 16)));
 const BGM = {
-  man: null, key: null, ctx: null, master: null, bufs: {}, pending: {},
-  cur: null, curGain: null, curFile: null, mode: null, playIdx: 0, playStarted: false,
+  man: null, key: null, curFile: null, mode: null, playIdx: 0, playStarted: false,
   userOn: store.get('bgmOn', true) !== false, hidden: false,
   async loadManifest() {
     try { this.man = await (await fetch('bgm/manifest.json?t=' + Date.now(), { cache: 'no-store' })).json(); } catch { this.man = null; }
@@ -69,42 +70,46 @@ const BGM = {
       return true;
     } catch { this.key = null; store.del('bgmKey'); return false; }
   },
+  // 재생은 <audio> 요소로 한다: iOS에서 가장 안정적이고 무음 스위치와 무관하다.
+  el: null, urls: {}, unlocked: false, log: [],
+  note(t) {
+    this.log.push(t); if (this.log.length > 5) this.log.shift();
+    if (BGM_DEBUG) $('#syncNote').textContent = 'BGM: ' + this.log.join(' · ');
+  },
+  prime() { // 사용자 동작 안에서 동기적으로 호출해야 한다
+    if (!this.el) {
+      const a = new Audio();
+      a.preload = 'auto';
+      a.setAttribute('playsinline', '');
+      a.onended = () => this.onEnded();
+      a.onerror = () => this.note('err ' + (a.error && a.error.code));
+      this.el = a;
+    }
+    if (this.unlocked) return;
+    if (!this.el.src) this.el.src = SILENT_WAV;
+    const p = this.el.play();
+    if (p) p.then(() => {
+      if (this.unlocked) return;
+      this.unlocked = true;
+      this.note('unlocked');
+      if (this.el.src.startsWith('data:')) this.el.pause();
+      this.play();
+    }).catch((e) => this.note('blocked ' + e.name));
+  },
   unlockAudio() {
-    if (!this.key || !this.userOn) return;
-    this.ensureCtx();
-    if (this.ctx && !this.cur) this.play();
+    if (!this.key || !this.userOn || this.hidden) return;
+    this.prime();
+    if (this.unlocked && this.el.paused) this.play();
   },
-  ensureCtx() {
-    // iOS: 무음 스위치가 켜져 있어도 음악 앱처럼 재생 (Safari 16.4+)
-    try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch { /* */ }
-    if (!this.ctx) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      this.ctx = new AC();
-      this.master = this.ctx.createGain();
-      this.master.gain.value = 0.6;
-      this.master.connect(this.ctx.destination);
+  url(file) {
+    if (!this.urls[file]) {
+      this.urls[file] = fetch('bgm/' + file + '?s=' + this.man.salt.slice(0, 8))
+        .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
+        .then((ab) => this.open(ab))
+        .then((plain) => URL.createObjectURL(new Blob([plain], { type: 'audio/mp4' })))
+        .catch((e) => { delete this.urls[file]; throw e; });
     }
-    if (this.hidden) return;
-    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
-    // iOS: 사용자 동작 안에서 무음 한 조각을 재생해야 오디오가 확실히 열린다
-    if (this.ctx.state !== 'running') {
-      try {
-        const b = this.ctx.createBuffer(1, 1, 22050), s = this.ctx.createBufferSource();
-        s.buffer = b; s.connect(this.ctx.destination); s.start(0);
-      } catch { /* */ }
-    }
-  },
-  buffer(file) {
-    if (this.bufs[file]) return Promise.resolve(this.bufs[file]);
-    if (!this.pending[file]) {
-      this.pending[file] = fetch('bgm/' + file + '?s=' + this.man.salt.slice(0, 8))
-        .then((r) => r.arrayBuffer()).then((ab) => this.open(ab))
-        .then((plain) => new Promise((ok, no) => this.ctx.decodeAudioData(plain, ok, no)))
-        .then((buf) => { this.bufs[file] = buf; return buf; })
-        .finally(() => { delete this.pending[file]; });
-    }
-    return this.pending[file];
+    return this.urls[file];
   },
   setMode(mode) {
     if (mode === this.mode) return;
@@ -113,45 +118,28 @@ const BGM = {
     this.play();
   },
   async play() {
-    if (!this.ctx || !this.key || !this.mode || !this.userOn) return;
-    const mode = this.mode;
-    const list = this.man.play;
+    if (!this.key || !this.mode || !this.userOn || !this.el || this.hidden) return;
+    const mode = this.mode, list = this.man.play;
     const file = mode === 'lobby' ? this.man.lobby : mode === 'result' ? this.man.result : list[this.playIdx % list.length];
-    if (this.cur && this.curFile === file) return;
-    let buf;
-    try { buf = await this.buffer(file); } catch (e) { this.fail('음악을 불러오지 못했어요: ' + (e && e.message || e)); return; }
-    if (this.mode !== mode || !this.userOn || (this.cur && this.curFile === file)) return;
-    this.fadeOut();
-    const g = this.ctx.createGain();
-    const src = this.ctx.createBufferSource();
-    src.buffer = buf;
-    src.loop = mode !== 'play';
-    src.connect(g); g.connect(this.master);
-    const t = this.ctx.currentTime;
-    g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(1, t + 1.5);
-    src.start();
-    this.cur = src; this.curGain = g; this.curFile = file;
-    if (mode === 'play') {
-      this.playStarted = true;
-      src.onended = () => {
-        if (this.cur !== src) return;
-        this.cur = null; this.curFile = null;
-        this.playIdx++; this.playStarted = false;
-        this.play();
-      };
-      this.buffer(list[(this.playIdx + 1) % list.length]).catch(() => {});
+    if (this.curFile === file && !this.el.paused) return;
+    let src;
+    try { src = await this.url(file); } catch (e) { this.fail('음악을 불러오지 못했어요: ' + (e && e.message || e)); return; }
+    if (this.mode !== mode || !this.userOn || this.hidden) return;
+    if (this.curFile !== file) {
+      this.el.src = src;
+      this.el.loop = mode !== 'play';
+      this.curFile = file;
+      if (mode === 'play') { this.playStarted = true; this.url(list[(this.playIdx + 1) % list.length]).catch(() => {}); }
     }
+    const p = this.el.play();
+    if (p) p.then(() => this.note('playing ' + file)).catch((e) => this.note('play ' + file + ' ' + e.name));
   },
-  fadeOut() {
-    if (!this.cur) return;
-    const src = this.cur, g = this.curGain, t = this.ctx.currentTime;
-    this.cur = null; this.curGain = null; this.curFile = null;
-    g.gain.cancelScheduledValues(t);
-    g.gain.setValueAtTime(g.gain.value, t);
-    g.gain.linearRampToValueAtTime(0, t + 0.8);
-    try { src.stop(t + 0.85); } catch { /* */ }
+  onEnded() {
+    if (this.mode !== 'play' || !this.curFile || this.el.loop) return;
+    this.playIdx++; this.playStarted = false; this.curFile = null;
+    this.play();
   },
+  fadeOut() { if (this.el) this.el.pause(); },
   fail(msg) { const n = $('#syncNote'); if (n) n.textContent = msg; },
   toggle() {
     this.userOn = !this.userOn;
@@ -166,13 +154,13 @@ const BGM = {
     });
   },
 };
-// iOS Safari는 손을 뗄 때(touchend/click)만 오디오를 허용한다
-['pointerdown', 'touchend', 'pointerup', 'click', 'keydown'].forEach((ev) =>
+// iOS Safari는 손을 뗄 때(touchend/click)만 소리를 허용한다
+['touchend', 'pointerup', 'click', 'keydown'].forEach((ev) =>
   document.addEventListener(ev, () => BGM.unlockAudio(), { capture: true, passive: true }));
 document.addEventListener('visibilitychange', () => {
   BGM.hidden = document.hidden;
-  if (!BGM.ctx) return;
-  if (document.hidden) BGM.ctx.suspend().catch(() => {}); else if (BGM.userOn) BGM.ctx.resume().catch(() => {});
+  if (!BGM.el) return;
+  if (document.hidden) BGM.el.pause(); else if (BGM.userOn) BGM.play();
 });
 document.querySelectorAll('.bgm-btn').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); BGM.toggle(); }; });
 
@@ -187,7 +175,7 @@ async function lockGate() {
     const submit = async () => {
       const pin = input.value.trim();
       if (!pin) return;
-      BGM.ensureCtx(); // 사용자 동작 안에서 오디오 허용 받기
+      BGM.prime(); // 사용자 동작 안에서 소리 허용 받기
       btn.disabled = true; msg.textContent = '확인 중…';
       const ok = await BGM.tryPin(pin).catch(() => false);
       btn.disabled = false;
