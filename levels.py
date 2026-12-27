@@ -380,7 +380,7 @@ def assemble():
                 if key not in seen:
                     seen.add(key)
                     scored.append(c)
-        if not scored:
+        if len(scored) < PER_SIZE:  # 아직 생성 중인 크기는 다 모일 때까지 제외
             continue
         scored.sort(key=lambda c: c["d"])
         m = len(scored)
@@ -398,7 +398,8 @@ def assemble():
             order = list(range(len(c["dots"])))
             rng.shuffle(order)
             lid = f"{n}-{idx}"
-            levels.append({"id": lid, "n": n, "dots": [c["dots"][o] for o in order], "d": round(c["d"], 1)})
+            levels.append({"id": lid, "n": n, "dots": [c["dots"][o] for o in order], "d": round(c["d"], 1),
+                           "s": [c["segs"][o] for o in order]})  # s: 정답 경로 (힌트·정답 보기용)
             solutions[lid] = [c["segs"][o] for o in order]
         g = sum(1 for c in chosen if c["info"]["guess"])
         print(f"{n}×{n}: 후보 {m}개 → {len(chosen)}개 (난이도 {chosen[0]['d']:.1f}~{chosen[-1]['d']:.1f}, 가정 필요 {g}개)")

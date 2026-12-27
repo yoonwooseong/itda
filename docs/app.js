@@ -50,7 +50,7 @@ function renderHome() {
   grid.replaceChildren();
   LEVELS.filter((l) => l.n === currentSize).forEach((l) => {
     const p = progress[l.id];
-    const b = el('button', p ? 'done' : '');
+    const b = el('button', p ? (p.hints ? 'done hinted' : 'done') : '');
     b.append(document.createTextNode(l.id.split('-')[1]));
     if (p) b.append(el('small', null, fmt(p.timeMs) + '초'));
     b.onclick = () => startLevel(l);
@@ -83,8 +83,10 @@ function startLevel(level) {
     level, n, k: pairs.length, ends, pairs,
     paths: pairs.map(() => []),
     active: -1, base: null, pointer: null, lastColor: -1,
-    strokes: 0, startAt: 0, elapsed: 0, done: false,
+    strokes: 0, startAt: 0, elapsed: 0, done: false, hints: 0, revealed: false, answerArmed: false,
   };
+  $('#answerBtn').textContent = '정답';
+  $('#hintBtn').disabled = $('#answerBtn').disabled = !level.s;
   $('#levelTitle').textContent = `${n}×${n} · ${level.id.split('-')[1]}  ${stars(level.d)}`;
   $('#prevBtn').disabled = level.index === 0;
   $('#nextBtn').disabled = level.index === LEVELS.length - 1;
@@ -293,6 +295,7 @@ function draw() {
 
 /* ---------- 클리어 ---------- */
 function checkWin() {
+  if (G.revealed) return;
   const allLinked = G.pairs.every((_, c) => isComplete(c));
   const full = filledCount() === G.n * G.n;
   if (allLinked && !full) { $('#hint').textContent = '다 이었어요! 빈 칸도 모두 채워야 해요'; return; }
@@ -305,15 +308,21 @@ function checkWin() {
   const rec = {
     id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
     level: G.level.id, timeMs: G.elapsed, strokes: G.strokes, at: new Date().toISOString(),
+    ...(G.hints ? { hints: G.hints } : {}),
   };
   history.push(rec);
   const prev = progress[rec.level];
-  if (!prev || better(rec, prev)) progress[rec.level] = { timeMs: rec.timeMs, strokes: rec.strokes, at: rec.at };
+  if (!prev || better(rec, prev)) progress[rec.level] = { timeMs: rec.timeMs, strokes: rec.strokes, at: rec.at, ...(rec.hints ? { hints: rec.hints } : {}) };
   saveLocal();
   setTimeout(() => openWin(rec), 250);
 }
 
-const better = (a, b) => a.timeMs < b.timeMs || (a.timeMs === b.timeMs && a.strokes < b.strokes);
+// 힌트 없이 깬 기록이 항상 우선, 그다음 시간·획 수
+const better = (a, b) => {
+  const ha = a.hints ? 1 : 0, hb = b.hints ? 1 : 0;
+  if (ha !== hb) return ha < hb;
+  return a.timeMs < b.timeMs || (a.timeMs === b.timeMs && a.strokes < b.strokes);
+};
 function saveLocal() { store.set('progress', progress); store.set('history', history); }
 
 function renderLevelHistory(levelId, highlightId) {
@@ -323,7 +332,7 @@ function renderLevelHistory(levelId, highlightId) {
   if (!recs.length) { list.append(el('li', 'empty', '기록 없음')); return; }
   recs.forEach((r, i) => {
     const li = el('li', r.id === highlightId ? 'me' : '');
-    li.append(el('span', 'r', i + 1), el('span', 'n', when(r.at)), el('span', 'v', `${fmt(r.timeMs)}초 · ${r.strokes}획`));
+    li.append(el('span', 'r', i + 1), el('span', 'n', when(r.at)), el('span', 'v', `${fmt(r.timeMs)}초 · ${r.strokes}획${r.hints ? ' · 힌트' + r.hints : ''}`));
     list.append(li);
   });
 }
@@ -331,15 +340,17 @@ function renderLevelHistory(levelId, highlightId) {
 function openWin(rec) {
   $('#winTime').textContent = fmt(rec.timeMs) + '초';
   $('#winStrokes').textContent = rec.strokes;
-  $('#winBest').textContent = fmt(progress[rec.level].timeMs) + '초';
+  const best = progress[rec.level];
+  $('#winBest').textContent = fmt(best.timeMs) + '초' + (best.hints ? '*' : '');
   $('#winNextBtn').classList.toggle('hidden', G.level.index === LEVELS.length - 1);
   renderLevelHistory(rec.level, rec.id);
   const status = $('#saveStatus');
   $('#winModal').classList.remove('hidden');
-  if (!store.get('token', '')) { status.textContent = '이 기기에 저장됨'; return; }
-  status.textContent = '이 기기에 저장됨 · GitHub 동기화 중…';
-  sync().then((r) => { status.textContent = '이 기기에 저장됨 · ' + r; })
-    .catch((e) => { status.textContent = '이 기기에 저장됨 · 동기화 실패: ' + e.message; });
+  const hintNote = rec.hints ? `힌트 ${rec.hints}개 사용 · ` : '';
+  if (!store.get('token', '')) { status.textContent = hintNote + '이 기기에 저장됨'; return; }
+  status.textContent = hintNote + '이 기기에 저장됨 · GitHub 동기화 중…';
+  sync().then((r) => { status.textContent = hintNote + '이 기기에 저장됨 · ' + r; })
+    .catch((e) => { status.textContent = hintNote + '이 기기에 저장됨 · 동기화 실패: ' + e.message; });
 }
 
 $('#winNextBtn').onclick = () => { $('#winModal').classList.add('hidden'); startLevel(LEVELS[G.level.index + 1]); };
@@ -396,9 +407,9 @@ async function readRemote() {
 }
 function canonical(prog, hist) {
   const p = {};
-  Object.keys(prog).sort().forEach((k) => { const v = prog[k]; p[k] = { timeMs: v.timeMs, strokes: v.strokes, at: v.at }; });
+  Object.keys(prog).sort().forEach((k) => { const v = prog[k]; p[k] = { timeMs: v.timeMs, strokes: v.strokes, at: v.at, ...(v.hints ? { hints: v.hints } : {}) }; });
   const h = [...hist].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.id < b.id ? -1 : 1))
-    .map((r) => ({ id: r.id, level: r.level, timeMs: r.timeMs, strokes: r.strokes, at: r.at }));
+    .map((r) => ({ id: r.id, level: r.level, timeMs: r.timeMs, strokes: r.strokes, at: r.at, ...(r.hints ? { hints: r.hints } : {}) }));
   return { version: 1, levelVersion: LEVEL_VERSION, cleared: Object.keys(p).length, progress: p, history: h };
 }
 function merge(remote) {
@@ -453,6 +464,48 @@ async function doSync() {
 function goHome() { cancelAnimationFrame(rafId); G = null; renderHome(); show('home'); }
 $('#backBtn').onclick = goHome;
 $('#resetBtn').onclick = () => startLevel(G.level);
+$('#hintBtn').onclick = revealHint;
+$('#answerBtn').onclick = () => {
+  if (!G || !G.level.s || G.revealed) return;
+  // 실수로 누르는 것 방지: 한 번 더 눌러야 공개
+  if (!G.answerArmed) {
+    G.answerArmed = true;
+    $('#answerBtn').textContent = '정말?';
+    $('#hint').textContent = '한 번 더 누르면 정답을 보여줘요 (이번 판은 기록되지 않아요)';
+    setTimeout(() => { if (G && !G.revealed) { G.answerArmed = false; $('#answerBtn').textContent = '정답'; } }, 3000);
+    return;
+  }
+  G.revealed = true; G.done = true;
+  G.paths = G.level.s.map((p) => p.slice());
+  cancelAnimationFrame(rafId);
+  $('#answerBtn').textContent = '정답';
+  $('#hint').textContent = '정답이에요 · "다시"를 누르면 처음부터 풀 수 있어요';
+  draw(); updateHud();
+};
+
+function sameAsAnswer(c) {
+  const p = G.paths[c], q = G.level.s[c];
+  if (p.length !== q.length) return false;
+  return p.every((v, i) => v === q[i]) || p.every((v, i) => v === q[q.length - 1 - i]);
+}
+function revealHint() {
+  if (!G || G.done || !G.level.s) return;
+  const todo = [...Array(G.k).keys()].filter((c) => !sameAsAnswer(c));
+  if (!todo.length) return;
+  const c = todo[Math.floor(Math.random() * todo.length)];
+  const sol = G.level.s[c];
+  G.paths[c] = sol.slice();
+  const set = new Set(sol);
+  for (let d = 0; d < G.k; d++) {
+    if (d === c) continue;
+    const j = G.paths[d].findIndex((i) => set.has(i));
+    if (j >= 0) G.paths[d] = G.paths[d].slice(0, j);
+  }
+  G.hints++;
+  if (!G.startAt) { G.startAt = performance.now(); tick(); }
+  $('#hint').textContent = `힌트 ${G.hints}개 사용 · 이 판은 '힌트 사용'으로 기록돼요`;
+  draw(); updateHud(); checkWin();
+}
 $('#prevBtn').onclick = () => G.level.index > 0 && startLevel(LEVELS[G.level.index - 1]);
 $('#nextBtn').onclick = () => G.level.index < LEVELS.length - 1 && startLevel(LEVELS[G.level.index + 1]);
 
@@ -488,7 +541,7 @@ function renderRecTab() {
       const best = progress[r.level] && progress[r.level].timeMs === r.timeMs;
       const li = el('li', best ? 'me' : '');
       li.append(el('span', 'n', `${r.level.replace('-', '×' + r.level.split('-')[0] + ' · ')}`),
-        el('span', 'v', `${fmt(r.timeMs)}초 · ${r.strokes}획 · ${when(r.at)}`));
+        el('span', 'v', `${fmt(r.timeMs)}초 · ${r.strokes}획${r.hints ? ' · 힌트' + r.hints : ''} · ${when(r.at)}`));
       ol.append(li);
     });
     body.append(ol);

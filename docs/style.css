@@ -71,7 +71,11 @@ button.icon { border: none; background: none; font-size: 30px; line-height: 1; p
 #board { touch-action: none; border-radius: 16px; box-shadow: 0 2px 0 var(--line), 0 8px 24px rgba(80,60,30,.08); }
 .hint { min-height: 20px; text-align: center; color: var(--muted); font-size: 14px; margin: 4px 0 10px; }
 .controls { display: flex; gap: 10px; }
-.controls button { flex: 1; padding: 14px 0; font-weight: 600; }
+.controls { gap: 6px; }
+.controls button { flex: 1; padding: 14px 0; font-weight: 600; font-size: 15px; }
+#hintBtn, #answerBtn { color: var(--accent); }
+.level-grid button.hinted { background: #fbf3e2; border-color: #ecd9b0; }
+.level-grid button.hinted::after { color: #c9a24a; }
 
 /* modal */
 .modal { position: fixed; inset: 0; background: rgba(47,42,36,.35); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
