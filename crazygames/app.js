@@ -69,13 +69,14 @@ function rewardedAd(onReward) {
   let done = false;
   const finish = (reward) => {
     if (done) return; done = true;
+    Music.setAd(false);
     resumeTimer();
     if (G && !G.done) gameplayStart();
     if (reward) onReward();
   };
   try {
     sdk().ad.requestAd('rewarded', {
-      adStarted: () => { pauseTimer(); gameplayStop(); },
+      adStarted: () => { Music.setAd(true); pauseTimer(); gameplayStop(); },
       adFinished: () => finish(true),
       adError: (err) => {
         const code = err && err.code;
@@ -89,11 +90,79 @@ function rewardedAd(onReward) {
 function midgameAd(then) {
   if (!CG.ok) { then(); return; }
   let done = false;
-  const finish = () => { if (!done) { done = true; then(); } };
+  const finish = () => { if (!done) { done = true; Music.setAd(false); then(); } };
   try {
-    sdk().ad.requestAd('midgame', { adStarted: () => {}, adFinished: finish, adError: finish });
+    sdk().ad.requestAd('midgame', { adStarted: () => Music.setAd(true), adFinished: finish, adError: finish });
   } catch (e) { finish(); }
 }
+
+/* ---------- 배경음악 (Calm Track by pmiller, CC0) ---------- */
+// 첫 터치 때 시작(브라우저 자동재생 제한). 끊김 없는 반복을 위해 Web Audio 사용.
+const Music = {
+  VOL: 0.35, ctx: null, gain: null, src: null, buf: null, loading: false,
+  userOn: true, sdkMute: false, adMute: false, hidden: false,
+  wanted() { return this.userOn && !this.sdkMute && !this.adMute && !this.hidden; },
+  unlock() {
+    if (!this.userOn || this.sdkMute) return;
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+      this.gain = this.ctx.createGain();
+      this.gain.gain.value = 0;
+      this.gain.connect(this.ctx.destination);
+    }
+    if (this.ctx.state === 'suspended' && !this.hidden) this.ctx.resume().catch(() => {});
+    this.load();
+  },
+  async load() {
+    if (this.buf || this.loading) return;
+    this.loading = true;
+    try {
+      const ogg = new Audio().canPlayType('audio/ogg; codecs="vorbis"');
+      const res = await fetch(ogg ? 'audio/bgm.ogg' : 'audio/bgm.m4a');
+      const ab = await res.arrayBuffer();
+      this.buf = await new Promise((ok, no) => this.ctx.decodeAudioData(ab, ok, no));
+    } catch (e) { /* 음악 없이 진행 */ }
+    this.loading = false;
+    this.apply();
+  },
+  apply() {
+    const btn = $('#musicBtn');
+    if (btn) btn.classList.toggle('off', !this.userOn || this.sdkMute);
+    if (!this.ctx) return;
+    const on = this.wanted();
+    if (on && this.buf && !this.src) {
+      this.src = this.ctx.createBufferSource();
+      this.src.buffer = this.buf;
+      this.src.loop = true;
+      this.src.connect(this.gain);
+      this.src.start();
+    }
+    const now = this.ctx.currentTime;
+    this.gain.gain.cancelScheduledValues(now);
+    this.gain.gain.setValueAtTime(this.gain.gain.value, now);
+    this.gain.gain.linearRampToValueAtTime(on ? this.VOL : 0, now + (on ? 1.2 : 0.25));
+    if (this.hidden) this.ctx.suspend().catch(() => {});
+    else if (on) this.ctx.resume().catch(() => {});
+  },
+  toggle() {
+    this.userOn = !this.userOn;
+    store.set('music', this.userOn);
+    if (this.userOn) this.unlock();
+    this.apply();
+  },
+  setAd(v) { this.adMute = v; this.apply(); },
+  readSdk() {
+    try {
+      const st = sdk().game.settings;
+      if (st) this.sdkMute = !!st.muteAudio;
+      sdk().game.addSettingsChangeListener((ns) => { this.sdkMute = !!(ns && ns.muteAudio); this.apply(); });
+    } catch (e) { /* */ }
+  },
+};
+document.addEventListener('pointerdown', () => Music.unlock(), true);
+document.addEventListener('visibilitychange', () => { Music.hidden = document.hidden; Music.apply(); });
 
 /* ---------- 저장 (CrazyGames Data 모듈 → 안 되면 localStorage) ---------- */
 const store = {
@@ -232,7 +301,7 @@ canvas.addEventListener('pointerdown', (e) => {
   }
   if (c < 0) return;
   e.preventDefault();
-  canvas.setPointerCapture(e.pointerId);
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* 일부 환경에서 실패해도 진행 */ }
   G.active = c;
   G.base = G.paths.map((p) => p.slice());
   G.pointer = pos;
@@ -513,6 +582,10 @@ function renderLevels() {
   LEVELS.forEach((l, i) => { l.index = i; });
   SIZES = [...new Set(LEVELS.map((l) => l.n))];
   progress = store.get('progress', {}) || {};
+  Music.userOn = store.get('music', true) !== false;
+  if (CG.ok) Music.readSdk();
+  Music.apply();
+  $('#musicBtn').onclick = () => Music.toggle();
 
   cgCall((s) => s.game.loadingStop());
   $('#loading').classList.add('hidden');

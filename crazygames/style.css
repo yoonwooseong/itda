@@ -89,3 +89,7 @@ button.icon { border: none; background: none; font-size: 28px; line-height: 1; p
   position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 20;
   background: var(--ink); color: var(--card); padding: 8px 14px; border-radius: 10px; font-size: 13px;
 }
+.level-line { align-items: center; gap: 8px; }
+.level-line .stars { margin-left: auto; }
+button.music { font-size: 20px; padding: 0 4px; opacity: .85; }
+button.music.off { opacity: .35; text-decoration: line-through; }

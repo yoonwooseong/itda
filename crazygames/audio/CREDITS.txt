@@ -1,0 +1,3 @@
+bgm.ogg / bgm.m4a — "Calm Track" (loop version) by pmiller
+Source: https://opengameart.org/content/calm-track
+License: CC0 (Public Domain, no attribution necessary). Re-encoded for size.
