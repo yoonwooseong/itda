@@ -133,3 +133,6 @@ button.icon { border: none; background: none; font-size: 30px; line-height: 1; p
 .home-head .bgm-btn { position: absolute; right: 0; top: 0; font-size: 22px; }
 .bgm-btn.off { opacity: .35; text-decoration: line-through; }
 .topbar .bgm-btn { font-size: 20px; padding: 4px 6px; }
+.lock.start { cursor: pointer; }
+.lock.start .muted { animation: blink 1.6s ease-in-out infinite; }
+@keyframes blink { 50% { opacity: .35; } }

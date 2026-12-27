@@ -179,7 +179,16 @@ document.querySelectorAll('.bgm-btn').forEach((b) => { b.onclick = (e) => { e.st
 // 처음 한 번 비밀번호를 넣어야 들어올 수 있다. 맞으면 키를 이 기기에 기억한다.
 async function lockGate() {
   if (!(await BGM.loadManifest()) || !window.crypto || !crypto.subtle) return; // 음원 없음 → 잠금 없이
-  if (await BGM.restoreKey()) { BGM.paintBtns(); return; }
+  if (await BGM.restoreKey()) {
+    BGM.paintBtns();
+    // 브라우저는 첫 터치 전엔 소리를 막는다 → 시작 화면을 한 번 눌러 음악과 함께 시작
+    if (BGM.userOn) {
+      const start = $('#startScreen');
+      start.classList.remove('hidden');
+      start.onclick = () => { BGM.unlockAudio(); start.classList.add('hidden'); };
+    }
+    return;
+  }
   const gate = $('#lockScreen'), input = $('#pinInput'), msg = $('#pinMsg'), btn = $('#pinBtn');
   gate.classList.remove('hidden');
   input.focus();
